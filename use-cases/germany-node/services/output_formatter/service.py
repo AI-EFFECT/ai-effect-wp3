@@ -54,6 +54,10 @@ def _validate_csv(filepath: str) -> dict:
         result["columns"] = len(header.split(";"))
 
     result["rows"] = len(lines) - 1  # exclude header
+    if result["rows"] == 0:
+        result["error"] = "CSV contains a header but no data rows"
+        return result
+
     result["valid"] = True
     return result
 
@@ -108,10 +112,10 @@ def execute_FormatOutput(request) -> ExecuteResponse:
         json.dump(summary, f, indent=2)
     logger.info(f"Wrote summary to {summary_path}")
 
-    if files_validated == 0:
+    if files_validated != len(EXPECTED_FILES):
         return ExecuteResponse(
             status="failed",
-            error="No valid chronics files found",
+            error=f"Only {files_validated} of {len(EXPECTED_FILES)} chronics files are valid",
         )
 
     return ExecuteResponse(
