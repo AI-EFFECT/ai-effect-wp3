@@ -20,6 +20,16 @@ GRID_FILE = os.environ.get(
 )
 
 
+def _files_with_data_rows(paths):
+    """Return CSV paths containing a header and at least one data row."""
+    usable = []
+    for path in paths:
+        with open(path, encoding="utf-8", errors="replace") as source:
+            if sum(1 for line in source if line.strip()) > 1:
+                usable.append(path)
+    return usable
+
+
 def execute_ProvideData(request) -> ExecuteResponse:
     """Copy input data to shared volume for downstream processing."""
     workflow_id = request.workflow_id
@@ -32,12 +42,22 @@ def execute_ProvideData(request) -> ExecuteResponse:
 
     # Copy converted load files (sorted for deterministic ordering)
     load_files = sorted(glob.glob(os.path.join(DATA_DIR, "loads", "*_converted.csv")))
+    usable_load_files = _files_with_data_rows(load_files)
+    if len(usable_load_files) != len(load_files) or not usable_load_files:
+        return ExecuteResponse(
+            status="failed", error="One or more converted load CSV files contain no data rows"
+        )
     for f in load_files:
         shutil.copy2(f, loads_dir)
     logger.info(f"Copied {len(load_files)} load files to {loads_dir}")
 
     # Copy converted sgen files (sorted for deterministic ordering)
     sgen_files = sorted(glob.glob(os.path.join(DATA_DIR, "sgens", "*_converted.csv")))
+    usable_sgen_files = _files_with_data_rows(sgen_files)
+    if len(usable_sgen_files) != len(sgen_files) or not usable_sgen_files:
+        return ExecuteResponse(
+            status="failed", error="One or more converted sgen CSV files contain no data rows"
+        )
     for f in sgen_files:
         shutil.copy2(f, sgens_dir)
     logger.info(f"Copied {len(sgen_files)} sgen files to {sgens_dir}")
